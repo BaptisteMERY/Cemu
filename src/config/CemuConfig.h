@@ -534,6 +534,10 @@ struct CemuConfig
 		ConfigValue<bool> emulate_skylander_portal{false};
 		ConfigValue<bool> emulate_infinity_base{false};
 		ConfigValue<bool> emulate_dimensions_toypad{false};
+		// the default directories inside the user data path are used while these are empty
+		ConfigValue<std::string> skylander_collection_path{""};
+		ConfigValue<std::string> skylander_image_path{""};
+		ConfigValueBounds<sint32> skylander_thumbnail_size{48, 96, 256};
 	}emulated_usb_devices{};
 
 	static int AudioChannelsToNChannels(AudioChannels kStereo)

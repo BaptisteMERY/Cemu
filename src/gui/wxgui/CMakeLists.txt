@@ -102,6 +102,12 @@ add_library(CemuWxGui STATIC
   wxCemuConfig.h
   EmulatedUSBDevices/EmulatedUSBDeviceFrame.cpp
   EmulatedUSBDevices/EmulatedUSBDeviceFrame.h
+  EmulatedUSBDevices/SkylanderGallery.cpp
+  EmulatedUSBDevices/SkylanderGallery.h
+  EmulatedUSBDevices/SkylanderPortalPanel.cpp
+  EmulatedUSBDevices/SkylanderPortalPanel.h
+  EmulatedUSBDevices/SkylanderThumbnails.cpp
+  EmulatedUSBDevices/SkylanderThumbnails.h
   windows/PPCThreadsViewer
   windows/PPCThreadsViewer/DebugPPCThreadsWindow.cpp
   windows/PPCThreadsViewer/DebugPPCThreadsWindow.h

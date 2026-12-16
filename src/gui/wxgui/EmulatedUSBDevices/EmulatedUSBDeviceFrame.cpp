@@ -1,4 +1,5 @@
 #include "EmulatedUSBDeviceFrame.h"
+#include "SkylanderPortalPanel.h"
 
 #include "config/CemuConfig.h"
 #include "wxgui/helpers/wxHelpers.h"
@@ -40,7 +41,8 @@ EmulatedUSBDeviceFrame::EmulatedUSBDeviceFrame(wxWindow* parent)
 	auto* sizer = new wxBoxSizer(wxVERTICAL);
 	auto* notebook = new wxNotebook(this, wxID_ANY);
 
-	notebook->AddPage(AddSkylanderPage(notebook), _("Skylanders Portal"));
+	auto* skylanderPanel = new SkylanderPortalPanel(notebook);
+	notebook->AddPage(skylanderPanel, _("Skylanders Portal"));
 	notebook->AddPage(AddInfinityPage(notebook), _("Infinity Base"));
 	notebook->AddPage(AddDimensionsPage(notebook), _("Dimensions Toypad"));
 
@@ -49,39 +51,16 @@ EmulatedUSBDeviceFrame::EmulatedUSBDeviceFrame(wxWindow* parent)
 	SetSizerAndFit(sizer);
 	Layout();
 	Centre(wxBOTH);
+
+	// the frame is only hidden when it gets closed, so look for new files each time it is opened
+	Bind(wxEVT_SHOW, [skylanderPanel](wxShowEvent& event) {
+		if (event.IsShown())
+			skylanderPanel->ScanFiles();
+		event.Skip();
+	});
 }
 
 EmulatedUSBDeviceFrame::~EmulatedUSBDeviceFrame() {}
-
-wxPanel* EmulatedUSBDeviceFrame::AddSkylanderPage(wxNotebook* notebook)
-{
-	auto* panel = new wxPanel(notebook);
-	auto* panelSizer = new wxBoxSizer(wxVERTICAL);
-	auto* box = new wxStaticBox(panel, wxID_ANY, _("Skylanders Manager"));
-	auto* boxSizer = new wxStaticBoxSizer(box, wxVERTICAL);
-
-	auto* row = new wxBoxSizer(wxHORIZONTAL);
-
-	m_emulatePortal =
-		new wxCheckBox(box, wxID_ANY, _("Emulate Skylander Portal"));
-	m_emulatePortal->SetValue(
-		GetConfig().emulated_usb_devices.emulate_skylander_portal);
-	m_emulatePortal->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
-		GetConfig().emulated_usb_devices.emulate_skylander_portal =
-			m_emulatePortal->IsChecked();
-		GetConfigHandle().Save();
-	});
-	row->Add(m_emulatePortal, 1, wxALIGN_TOP | wxALL, 2);
-	boxSizer->Add(row, 1, wxEXPAND | wxALL, 2);
-	for (int i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
-	{
-		boxSizer->Add(AddSkylanderRow(i, box), 1, wxEXPAND | wxALL, 2);
-	}
-	panelSizer->Add(boxSizer, 1, wxEXPAND | wxALL, 2);
-	panel->SetSizerAndFit(panelSizer);
-
-	return panel;
-}
 
 wxPanel* EmulatedUSBDeviceFrame::AddInfinityPage(wxNotebook* notebook)
 {
@@ -162,39 +141,6 @@ wxPanel* EmulatedUSBDeviceFrame::AddDimensionsPage(wxNotebook* notebook)
 	return panel;
 }
 
-wxBoxSizer* EmulatedUSBDeviceFrame::AddSkylanderRow(uint8 rowNumber, wxStaticBox* box)
-{
-	auto* row = new wxBoxSizer(wxHORIZONTAL);
-
-	row->Add(new wxStaticText(box, wxID_ANY,
-							  fmt::format("{} {}", _("Skylander").ToStdString(),
-										  rowNumber + 1)),
-			 1, wxEXPAND | wxALL, 2);
-	m_skylanderSlots[rowNumber] =
-		new wxTextCtrl(box, wxID_ANY, _("None"), wxDefaultPosition, wxDefaultSize,
-					   wxTE_READONLY);
-	m_skylanderSlots[rowNumber]->SetMinSize(wxSize(150, -1));
-	m_skylanderSlots[rowNumber]->Disable();
-	row->Add(m_skylanderSlots[rowNumber], 1, wxEXPAND | wxALL, 2);
-	auto* loadButton = new wxButton(box, wxID_ANY, _("Load"));
-	loadButton->Bind(wxEVT_BUTTON, [rowNumber, this](wxCommandEvent&) {
-		LoadSkylander(rowNumber);
-	});
-	auto* createButton = new wxButton(box, wxID_ANY, _("Create"));
-	createButton->Bind(wxEVT_BUTTON, [rowNumber, this](wxCommandEvent&) {
-		CreateSkylander(rowNumber);
-	});
-	auto* clearButton = new wxButton(box, wxID_ANY, _("Clear"));
-	clearButton->Bind(wxEVT_BUTTON, [rowNumber, this](wxCommandEvent&) {
-		ClearSkylander(rowNumber);
-	});
-	row->Add(loadButton, 1, wxEXPAND | wxALL, 2);
-	row->Add(createButton, 1, wxEXPAND | wxALL, 2);
-	row->Add(clearButton, 1, wxEXPAND | wxALL, 2);
-
-	return row;
-}
-
 wxBoxSizer* EmulatedUSBDeviceFrame::AddInfinityRow(wxString name, uint8 rowNumber, wxStaticBox* box)
 {
 	auto* row = new wxBoxSizer(wxHORIZONTAL);
@@ -263,67 +209,7 @@ wxBoxSizer* EmulatedUSBDeviceFrame::AddDimensionPanel(uint8 pad, uint8 index, wx
 	return panel;
 }
 
-void EmulatedUSBDeviceFrame::LoadSkylander(uint8 slot)
-{
-	wxFileDialog openFileDialog(this, _("Open Skylander dump"), "", "",
-								"Skylander files (*.sky;*.bin;*.dump;*.dmp)|*.sky;*.bin;*.dump;*.dmp",
-								wxFD_OPEN | wxFD_FILE_MUST_EXIST);
-	if (openFileDialog.ShowModal() != wxID_OK || openFileDialog.GetPath().empty())
-		return;
-
-	LoadSkylanderPath(slot, openFileDialog.GetPath());
-}
-
-void EmulatedUSBDeviceFrame::LoadSkylanderPath(uint8 slot, wxString path)
-{
-	std::unique_ptr<FileStream> skyFile(FileStream::openFile2(_utf8ToPath(path.utf8_string()), true));
-	if (!skyFile)
-	{
-		wxMessageDialog open_error(this, "Error Opening File: " + path);
-		open_error.ShowModal();
-		return;
-	}
-
-	std::array<uint8, nsyshid::SKY_FIGURE_SIZE> fileData;
-	if (skyFile->readData(fileData.data(), fileData.size()) != fileData.size())
-	{
-		wxMessageDialog open_error(this, "Failed to read file! File was too small");
-		open_error.ShowModal();
-		return;
-	}
-	ClearSkylander(slot);
-
-	uint16 skyId = uint16(fileData[0x11]) << 8 | uint16(fileData[0x10]);
-	uint16 skyVar = uint16(fileData[0x1D]) << 8 | uint16(fileData[0x1C]);
-
-	uint8 portalSlot = nsyshid::g_skyportal.LoadSkylander(fileData.data(),
-														  std::move(skyFile));
-	m_skySlots[slot] = std::tuple(portalSlot, skyId, skyVar);
-	UpdateSkylanderEdits();
-}
-
-void EmulatedUSBDeviceFrame::CreateSkylander(uint8 slot)
-{
-	CreateSkylanderDialog create_dlg(this, slot);
-	create_dlg.ShowModal();
-	if (create_dlg.GetReturnCode() == 1)
-	{
-		LoadSkylanderPath(slot, create_dlg.GetFilePath());
-	}
-}
-
-void EmulatedUSBDeviceFrame::ClearSkylander(uint8 slot)
-{
-	if (auto slotInfos = m_skySlots[slot])
-	{
-		auto [curSlot, id, var] = slotInfos.value();
-		nsyshid::g_skyportal.RemoveSkylander(curSlot);
-		m_skySlots[slot] = {};
-		UpdateSkylanderEdits();
-	}
-}
-
-CreateSkylanderDialog::CreateSkylanderDialog(wxWindow* parent, uint8 slot)
+CreateSkylanderDialog::CreateSkylanderDialog(wxWindow* parent, const wxString& defaultDirectory)
 	: wxDialog(parent, wxID_ANY, _("Skylander Figure Creator"))
 {
 	auto* sizer = new wxBoxSizer(wxVERTICAL);
@@ -360,7 +246,7 @@ CreateSkylanderDialog::CreateSkylanderDialog(wxWindow* parent, uint8 slot)
 	auto* buttonRow = new wxBoxSizer(wxHORIZONTAL);
 
 	auto* createButton = new wxButton(this, wxID_ANY, _("Create"));
-	createButton->Bind(wxEVT_BUTTON, [editId, editVar, this](wxCommandEvent&) {
+	createButton->Bind(wxEVT_BUTTON, [editId, editVar, defaultDirectory, this](wxCommandEvent&) {
 		long longSkyId;
 		if (!editId->GetValue().ToLong(&longSkyId) || longSkyId > 0xFFFF)
 		{
@@ -379,7 +265,7 @@ CreateSkylanderDialog::CreateSkylanderDialog(wxWindow* parent, uint8 slot)
 		uint16 skyVar = longSkyVar & 0xFFFF;
 		wxString predefName = nsyshid::g_skyportal.FindSkylander(skyId, skyVar) + ".sky";
 		wxFileDialog
-			saveFileDialog(this, _("Create Skylander file"), "", predefName,
+			saveFileDialog(this, _("Create Skylander file"), defaultDirectory, predefName,
 						   "SKY files (*.sky)|*.sky", wxFD_SAVE | wxFD_OVERWRITE_PROMPT);
 
 		if (saveFileDialog.ShowModal() == wxID_CANCEL)
@@ -428,25 +314,6 @@ CreateSkylanderDialog::CreateSkylanderDialog(wxWindow* parent, uint8 slot)
 wxString CreateSkylanderDialog::GetFilePath() const
 {
 	return m_filePath;
-}
-
-void EmulatedUSBDeviceFrame::UpdateSkylanderEdits()
-{
-	for (auto i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
-	{
-		std::string displayString;
-		if (auto sd = m_skySlots[i])
-		{
-			auto [portalSlot, skyId, skyVar] = sd.value();
-			displayString = nsyshid::g_skyportal.FindSkylander(skyId, skyVar);
-		}
-		else
-		{
-			displayString = "None";
-		}
-
-		m_skylanderSlots[i]->ChangeValue(displayString);
-	}
 }
 
 void EmulatedUSBDeviceFrame::LoadFigure(uint8 slot)
