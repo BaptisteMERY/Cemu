@@ -355,6 +355,16 @@ void SkylanderGallery::SetLoadedFigures(std::optional<uint32> activeIds, std::se
 		m_tiles[i]->Refresh();
 }
 
+#ifdef __WXMSW__
+void SkylanderGallery::ScrollWindow(int dx, int dy, const wxRect* rect)
+{
+	wxScrolledWindow::ScrollWindow(dx, dy, rect);
+	// Windows limits the coordinates of child windows to 16 bits, so tiles which were further away than that have to be moved to their actual position
+	if (GetVirtualSize().y > std::numeric_limits<sint16>::max())
+		Layout();
+}
+#endif
+
 void SkylanderGallery::UpdateTileMetrics()
 {
 	const int imageSize = FromDIP(m_thumbnailSize);

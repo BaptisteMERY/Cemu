@@ -39,6 +39,10 @@ class SkylanderGallery : public wxScrolledWindow
   private:
 	friend class SkylanderTile;
 
+#ifdef __WXMSW__
+	void ScrollWindow(int dx, int dy, const wxRect* rect = nullptr) override;
+#endif
+
 	void UpdateTileMetrics();
 	void UpdateGrid();
 	void OnThumbnailsChanged(const std::vector<uint32>& ids);
