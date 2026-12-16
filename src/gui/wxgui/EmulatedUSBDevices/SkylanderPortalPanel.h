@@ -84,6 +84,8 @@ class SkylanderPortalPanel : public wxPanel
 	// index 0 stands for all elements or types
 	std::array<wxRadioButton*, (size_t)nsyshid::SkylanderElement::COUNT> m_elementFilters{};
 	std::array<wxRadioButton*, (size_t)nsyshid::SkylanderType::COUNT> m_typeFilters{};
+	// at most one of them is checked
 	wxCheckBox* m_onlyShowCollection;
+	wxCheckBox* m_onlyShowMissing;
 	SkylanderGallery* m_gallery;
 };

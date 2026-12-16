@@ -169,8 +169,18 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 	addRadios(_("Figure type"), m_typeFilters, std::to_array<wxString>({_("All"), _("Skylander"), _("Giant"), _("Swapper"), _("Trap Master"), _("Mini"), _("Item"), _("Trophy"), _("Vehicle"), _("Trap")}));
 
 	m_onlyShowCollection = new wxCheckBox(this, wxID_ANY, _("Only Show Collection"));
-	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, updateGallery);
+	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+		m_onlyShowMissing->SetValue(false);
+		UpdateGallery();
+	});
 	sizer->Add(m_onlyShowCollection, 0, wxALL, 4);
+
+	m_onlyShowMissing = new wxCheckBox(this, wxID_ANY, _("Only Show Missing"));
+	m_onlyShowMissing->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+		m_onlyShowCollection->SetValue(false);
+		UpdateGallery();
+	});
+	sizer->Add(m_onlyShowMissing, 0, wxALL, 4);
 
 	return sizer;
 }
@@ -345,9 +355,17 @@ void SkylanderPortalPanel::UpdateGallery()
 	}
 	else
 	{
+		std::set<uint32> hiddenIds;
+		if (m_onlyShowMissing->IsChecked())
+		{
+			for (const auto& file : m_collection)
+				hiddenIds.emplace(file.ids);
+		}
 		for (const auto& [idVariant, info] : nsyshid::g_skylanderInfo)
 		{
 			const uint32 ids = uint32(idVariant.first) << 16 | idVariant.second;
+			if (hiddenIds.contains(ids))
+				continue;
 			const wxString name = wxString::FromUTF8(info.name);
 			if (PassesFilter(name, ids))
 				items.emplace_back(SkylanderGalleryItem{ids, name, {}});
