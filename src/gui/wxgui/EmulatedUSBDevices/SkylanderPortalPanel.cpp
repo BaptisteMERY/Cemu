@@ -4,6 +4,7 @@
 
 #include "config/ActiveSettings.h"
 #include "config/CemuConfig.h"
+#include "wxgui/helpers/wxHelpers.h"
 #include "wxgui/wxHelper.h"
 #include "Common/FileStream.h"
 
@@ -439,7 +440,12 @@ void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 	if (path.empty())
 		path = FindInCollection(item.ids);
 	if (path.empty())
+	{
+		const wxString message = formatWxString(_("{} isn't in your collection yet.\nDo you want to create a new file for it?"), item.name.utf8_string());
+		if (wxMessageBox(message, _("Create Skylander"), wxYES_NO | wxICON_QUESTION, this) != wxYES)
+			return;
 		path = CreateInCollection(item.ids);
+	}
 	if (!path.empty())
 		LoadFigure(slot, path);
 	SaveSlots();
