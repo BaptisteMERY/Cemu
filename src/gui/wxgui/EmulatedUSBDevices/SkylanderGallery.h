@@ -9,8 +9,7 @@
 
 #include <wx/scrolwin.h>
 
-class SkylanderTile;
-class wxWrapSizer;
+class wxGraphicsContext;
 
 struct SkylanderGalleryItem
 {
@@ -24,6 +23,7 @@ struct SkylanderGalleryItem
 };
 
 // A scrollable grid of figures, each shown as an image with the name and progress below
+// The tiles are drawn instead of being separate windows, because moving hundreds of windows is very slow on Windows
 class SkylanderGallery : public wxScrolledWindow
 {
   public:
@@ -39,28 +39,39 @@ class SkylanderGallery : public wxScrolledWindow
 	// Outlines the figure in the active slot, and less prominently the figures in all other slots
 	void SetLoadedFigures(std::optional<uint32> activeIds, std::set<uint32> loadedIds);
 
-  private:
-	friend class SkylanderTile;
-
-#ifdef __WXMSW__
 	void ScrollWindow(int dx, int dy, const wxRect* rect = nullptr) override;
-#endif
 
+  private:
 	void UpdateTileMetrics();
 	void UpdateGrid();
 	void OnThumbnailsChanged(const std::vector<uint32>& ids);
 
+	// in client coordinates, so it depends on the scroll position
+	wxRect GetTileRect(size_t index) const;
+	std::optional<size_t> FindTile(const wxPoint& position) const;
+	void RefreshTile(std::optional<size_t> index);
+	// Has to be called when the mouse or the tiles below it have moved
+	void UpdateHoveredTile();
+
+	void OnPaint(wxPaintEvent& event);
+	void DrawTile(wxDC& dc, const SkylanderGalleryItem& item, const wxRect& rect) const;
+	void DrawTileImage(wxGraphicsContext& gc, const SkylanderGalleryItem& item, const wxRect& rect);
+	void DrawPlaceholder(wxGraphicsContext& gc, const SkylanderGalleryItem& item, const wxRect& rect, bool isMissing) const;
+	void DrawOutline(wxGraphicsContext& gc, const SkylanderGalleryItem& item, const wxRect& rect, bool isHovered) const;
+
 	const std::function<void(const SkylanderGalleryItem&)> m_onClick;
 
-	wxWrapSizer* m_sizer;
 	std::vector<SkylanderGalleryItem> m_items;
-	// The tile at each index shows the item at the same index, surplus tiles are hidden
-	std::vector<SkylanderTile*> m_tiles;
 
 	int m_thumbnailSize;
 	wxSize m_tileSize;
 	int m_lineHeight = 0;
+	int m_columns = 1;
 	bool m_isDarkTheme = false;
+
+	std::optional<wxPoint> m_mousePosition; // only set while the mouse is inside of the window
+	std::optional<size_t> m_hoveredTile;
+	std::optional<size_t> m_pressedTile;
 
 	std::optional<uint32> m_activeIds;
 	std::set<uint32> m_loadedIds;
