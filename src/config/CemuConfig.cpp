@@ -292,6 +292,7 @@ XMLConfigParser CemuConfig::Load(XMLConfigParser& parser)
 	emulated_usb_devices.skylander_collection_path = usbdevices.get("SkylanderCollectionPath", "");
 	emulated_usb_devices.skylander_image_path = usbdevices.get("SkylanderImagePath", "");
 	emulated_usb_devices.skylander_thumbnail_size = usbdevices.get("SkylanderThumbnailSize", emulated_usb_devices.skylander_thumbnail_size.GetInitValue());
+	emulated_usb_devices.skylander_only_show_collection = usbdevices.get("SkylanderOnlyShowCollection", emulated_usb_devices.skylander_only_show_collection);
 
 	return parser;
 }
@@ -460,6 +461,7 @@ XMLConfigParser CemuConfig::Save(XMLConfigParser& parser)
 	usbdevices.set("SkylanderCollectionPath", emulated_usb_devices.skylander_collection_path.GetValue().c_str());
 	usbdevices.set("SkylanderImagePath", emulated_usb_devices.skylander_image_path.GetValue().c_str());
 	usbdevices.set("SkylanderThumbnailSize", emulated_usb_devices.skylander_thumbnail_size.GetValue());
+	usbdevices.set("SkylanderOnlyShowCollection", emulated_usb_devices.skylander_only_show_collection.GetValue());
 
 	return config;
 }

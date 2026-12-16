@@ -538,6 +538,7 @@ struct CemuConfig
 		ConfigValue<std::string> skylander_collection_path{""};
 		ConfigValue<std::string> skylander_image_path{""};
 		ConfigValueBounds<sint32> skylander_thumbnail_size{48, 96, 256};
+		ConfigValue<bool> skylander_only_show_collection{false};
 	}emulated_usb_devices{};
 
 	static int AudioChannelsToNChannels(AudioChannels kStereo)

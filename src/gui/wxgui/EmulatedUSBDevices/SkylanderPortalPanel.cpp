@@ -169,7 +169,11 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 	addRadios(_("Figure type"), m_typeFilters, std::to_array<wxString>({_("All"), _("Skylander"), _("Giant"), _("Swapper"), _("Trap Master"), _("Mini"), _("Item"), _("Trophy"), _("Vehicle"), _("Trap")}));
 
 	m_onlyShowCollection = new wxCheckBox(this, wxID_ANY, _("Only Show Collection"));
-	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
+	m_onlyShowCollection->SetValue(GetConfig().emulated_usb_devices.skylander_only_show_collection);
+	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& event) {
+		// this isn't changed by the filter for missing figures, which is only temporary
+		GetConfig().emulated_usb_devices.skylander_only_show_collection = event.IsChecked();
+		GetConfigHandle().Save();
 		m_onlyShowMissing->SetValue(false);
 		UpdateGallery();
 	});
