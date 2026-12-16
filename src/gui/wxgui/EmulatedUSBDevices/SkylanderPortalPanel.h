@@ -86,6 +86,8 @@ class SkylanderPortalPanel : public wxPanel
 	void UpdateSlots();
 	// Only a few slots are needed most of the time, so the others are hidden until they are used
 	void UpdateSlotVisibility();
+	// Has to be called when a row was shown or hidden
+	void UpdateLayout();
 
 	std::array<std::optional<Slot>, nsyshid::MAX_SKYLANDERS> m_slots;
 	std::vector<CollectionFile> m_collection;
