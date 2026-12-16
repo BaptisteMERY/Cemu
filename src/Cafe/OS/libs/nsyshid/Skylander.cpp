@@ -1,4 +1,5 @@
 #include "Skylander.h"
+#include "SkylanderData.h"
 
 #include <random>
 
@@ -1005,19 +1006,22 @@ namespace nsyshid
 
 	std::string SkylanderUSB::FindSkylander(uint16 skyId, uint16 skyVar)
 	{
-		for (const auto& it : GetListSkylanders())
-		{
-			if (it.first.first == skyId && it.first.second == skyVar)
-			{
-				return it.second;
-			}
-		}
+		const std::pair<uint16, uint16> ids(skyId, skyVar);
+		if (const auto it = g_skylanderInfo.find(ids); it != g_skylanderInfo.end())
+			return it->second.name;
+		if (const auto it = s_listSkylanders.find(ids); it != s_listSkylanders.end())
+			return it->second;
 		return fmt::format("Unknown ({} {})", skyId, skyVar);
 	}
 
 	std::map<const std::pair<const uint16, const uint16>, const char*> SkylanderUSB::GetListSkylanders()
 	{
-		return s_listSkylanders;
+		// names from g_skylanderInfo take precedence, s_listSkylanders only adds the figures missing there
+		std::map<const std::pair<const uint16, const uint16>, const char*> list;
+		for (const auto& [ids, info] : g_skylanderInfo)
+			list.emplace(ids, info.name);
+		list.insert(s_listSkylanders.begin(), s_listSkylanders.end());
+		return list;
 	}
 
 	void SkylanderUSB::Skylander::Save()
