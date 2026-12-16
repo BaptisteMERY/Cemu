@@ -94,7 +94,7 @@ wxSizer* SkylanderPortalPanel::CreateToolbar()
 	auto* showPaths = new wxToggleButton(this, wxID_ANY, _("Folders"));
 	showPaths->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent& event) {
 		GetSizer()->Show(m_pathSizer, event.IsChecked());
-		Layout();
+		UpdateLayout();
 	});
 	sizer->Add(showPaths, 0, wxALIGN_CENTER_VERTICAL);
 
@@ -630,5 +630,14 @@ void SkylanderPortalPanel::UpdateSlotVisibility()
 		hasChanged |= m_slotNames[i]->Show(i < visibleSlots);
 	}
 	if (hasChanged)
-		Layout();
+		UpdateLayout();
+}
+
+void SkylanderPortalPanel::UpdateLayout()
+{
+	Layout();
+#if BOOST_OS_WINDOWS
+	// Windows copies the old content of moved controls, which can be covered by other controls. Refresh doesn't redraw the borders
+	::RedrawWindow(GetHWND(), nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+#endif
 }
