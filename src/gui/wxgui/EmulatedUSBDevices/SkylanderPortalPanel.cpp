@@ -398,11 +398,11 @@ bool SkylanderPortalPanel::PassesFilter(const wxString& name, uint32 ids) const
 
 void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 {
-	if (const auto slot = FindSlot(item))
+	const uint8 slot = GetCurrentSlot();
+	if (m_slots[slot] && (item.path.empty() ? m_slots[slot]->ids == item.ids : FindSlot(item.path) == slot))
 	{
-		ClearSlot(*slot);
-		// the next figure takes its place
-		SelectSlot(*slot);
+		ClearSlot(slot);
+		UpdateSlots();
 		return;
 	}
 
@@ -411,11 +411,8 @@ void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 		path = FindInCollection(item.ids);
 	if (path.empty())
 		path = CreateInCollection(item.ids);
-	if (!path.empty() && LoadFigure(GetCurrentSlot(), path))
-	{
-		SelectNextFreeSlot();
-		UpdateSlots();
-	}
+	if (!path.empty())
+		LoadFigure(slot, path);
 	// the collection may have changed
 	UpdateGallery();
 }
@@ -440,13 +437,15 @@ void SkylanderPortalPanel::CreateFigure()
 	UpdateGallery();
 }
 
-bool SkylanderPortalPanel::LoadFigure(uint8 slot, const fs::path& path)
+void SkylanderPortalPanel::LoadFigure(uint8 slot, const fs::path& path)
 {
 	// Two slots which write to the same file would overwrite each other's progress
 	if (const auto usedSlot = FindSlot(path))
 	{
-		SelectSlot(*usedSlot);
-		return false;
+		if (*usedSlot == slot)
+			return;
+		ClearSlot(*usedSlot);
+		UpdateSlots();
 	}
 
 	auto data = ReadFigure(path);
@@ -455,7 +454,7 @@ bool SkylanderPortalPanel::LoadFigure(uint8 slot, const fs::path& path)
 	{
 		const wxString message = file ? _("Failed to read the Skylander file, it is too small:") : _("Failed to open the Skylander file:");
 		wxMessageBox(message + "\n" + wxHelper::FromPath(path), _("Error"), wxOK | wxICON_ERROR, this);
-		return false;
+		return;
 	}
 
 	ClearSlot(slot);
@@ -465,7 +464,6 @@ bool SkylanderPortalPanel::LoadFigure(uint8 slot, const fs::path& path)
 	else
 		wxMessageBox(_("There is no space left on the portal."), _("Error"), wxOK | wxICON_ERROR, this);
 	UpdateSlots();
-	return m_slots[slot].has_value();
 }
 
 void SkylanderPortalPanel::ClearSlot(uint8 slot)
@@ -487,21 +485,6 @@ std::optional<uint8> SkylanderPortalPanel::FindSlot(const fs::path& path) const
 	return std::nullopt;
 }
 
-std::optional<uint8> SkylanderPortalPanel::FindSlot(const SkylanderGalleryItem& item) const
-{
-	if (!item.path.empty())
-		return FindSlot(item.path);
-
-	const uint8 current = GetCurrentSlot();
-	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
-	{
-		const uint8 slot = (current + i) % nsyshid::MAX_SKYLANDERS;
-		if (m_slots[slot] && m_slots[slot]->ids == item.ids)
-			return slot;
-	}
-	return std::nullopt;
-}
-
 uint8 SkylanderPortalPanel::GetCurrentSlot() const
 {
 	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
@@ -510,26 +493,6 @@ uint8 SkylanderPortalPanel::GetCurrentSlot() const
 			return i;
 	}
 	return 0;
-}
-
-void SkylanderPortalPanel::SelectSlot(uint8 slot)
-{
-	m_slotRadios[slot]->SetValue(true);
-	UpdateSlots();
-}
-
-void SkylanderPortalPanel::SelectNextFreeSlot()
-{
-	const uint8 current = GetCurrentSlot();
-	for (uint8 i = 1; i < nsyshid::MAX_SKYLANDERS; i++)
-	{
-		const uint8 slot = (current + i) % nsyshid::MAX_SKYLANDERS;
-		if (!m_slots[slot])
-		{
-			m_slotRadios[slot]->SetValue(true);
-			return;
-		}
-	}
 }
 
 void SkylanderPortalPanel::UpdateSlots()

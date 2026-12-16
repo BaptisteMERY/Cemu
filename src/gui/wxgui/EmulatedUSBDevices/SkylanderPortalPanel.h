@@ -61,19 +61,16 @@ class SkylanderPortalPanel : public wxPanel
 	void UpdateGallery();
 	bool PassesFilter(const wxString& name, uint32 ids) const;
 
-	// Takes the figure off the portal if it is already on there
+	// Puts the figure into the current slot, or removes it if it is already in there
 	void OnGalleryClick(const SkylanderGalleryItem& item);
 	void LoadFromFile();
 	void CreateFigure();
-	bool LoadFigure(uint8 slot, const fs::path& path);
+	// Replaces the figure in the slot
+	void LoadFigure(uint8 slot, const fs::path& path);
 	void ClearSlot(uint8 slot);
 
 	std::optional<uint8> FindSlot(const fs::path& path) const;
-	// Returns the current slot if several slots contain the figure
-	std::optional<uint8> FindSlot(const SkylanderGalleryItem& item) const;
 	uint8 GetCurrentSlot() const;
-	void SelectSlot(uint8 slot);
-	void SelectNextFreeSlot();
 	void UpdateSlots();
 
 	std::array<std::optional<Slot>, nsyshid::MAX_SKYLANDERS> m_slots;
