@@ -14,10 +14,12 @@
 class SkylanderGallery;
 struct SkylanderGalleryItem;
 class wxCheckBox;
+class wxChoice;
 class wxRadioButton;
 class wxSearchCtrl;
 class wxSizer;
 class wxTextCtrl;
+class wxToggleButton;
 
 class SkylanderPortalPanel : public wxPanel
 {
@@ -42,11 +44,11 @@ class SkylanderPortalPanel : public wxPanel
 		std::optional<nsyshid::SkylanderProgress> progress;
 	};
 
-	wxSizer* CreateSlots();
+	wxSizer* CreateToolbar();
 	wxSizer* CreatePaths();
+	wxSizer* CreateSlots();
 	wxSizer* CreateFilters();
-	wxSizer* CreateGallery();
-	wxSizer* CreateButtons();
+	wxSizer* CreateBottomBar();
 
 	static fs::path GetCollectionPath();
 	static fs::path GetImagePath();
@@ -82,6 +84,8 @@ class SkylanderPortalPanel : public wxPanel
 	std::optional<uint8> FindSlot(const fs::path& path) const;
 	uint8 GetCurrentSlot() const;
 	void UpdateSlots();
+	// Only a few slots are needed most of the time, so the others are hidden until they are used
+	void UpdateSlotVisibility();
 
 	std::array<std::optional<Slot>, nsyshid::MAX_SKYLANDERS> m_slots;
 	std::vector<CollectionFile> m_collection;
@@ -89,13 +93,15 @@ class SkylanderPortalPanel : public wxPanel
 
 	std::array<wxRadioButton*, nsyshid::MAX_SKYLANDERS> m_slotRadios{};
 	std::array<wxTextCtrl*, nsyshid::MAX_SKYLANDERS> m_slotNames{};
+	wxToggleButton* m_showAllSlots;
+	wxSizer* m_pathSizer;
 	wxTextCtrl* m_collectionPath;
 	wxTextCtrl* m_imagePath;
 	wxSearchCtrl* m_search;
 	std::array<wxCheckBox*, (size_t)nsyshid::SkylanderGame::COUNT> m_gameFilters{};
 	// index 0 stands for all elements or types
-	std::array<wxRadioButton*, (size_t)nsyshid::SkylanderElement::COUNT> m_elementFilters{};
-	std::array<wxRadioButton*, (size_t)nsyshid::SkylanderType::COUNT> m_typeFilters{};
+	wxChoice* m_elementFilter;
+	wxChoice* m_typeFilter;
 	// at most one of them is checked
 	wxCheckBox* m_onlyShowCollection;
 	wxCheckBox* m_onlyShowMissing;

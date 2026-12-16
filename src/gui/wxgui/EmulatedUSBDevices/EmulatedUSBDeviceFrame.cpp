@@ -49,6 +49,10 @@ EmulatedUSBDeviceFrame::EmulatedUSBDeviceFrame(wxWindow* parent)
 	sizer->Add(notebook, 1, wxEXPAND | wxALL, 2);
 
 	SetSizerAndFit(sizer);
+	// leave more space for the Skylander images than the minimum
+	wxSize size = GetSize();
+	size.IncTo(FromDIP(wxSize(1250, 720)));
+	SetSize(size);
 	Layout();
 	Centre(wxBOTH);
 
