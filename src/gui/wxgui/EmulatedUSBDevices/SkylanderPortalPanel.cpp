@@ -394,6 +394,14 @@ bool SkylanderPortalPanel::PassesFilter(const wxString& name, uint32 ids) const
 
 void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 {
+	if (const auto slot = FindSlot(item))
+	{
+		ClearSlot(*slot);
+		// the next figure takes its place
+		SelectSlot(*slot);
+		return;
+	}
+
 	fs::path path = item.path;
 	if (path.empty())
 		path = FindInCollection(item.ids);
@@ -431,14 +439,10 @@ void SkylanderPortalPanel::CreateFigure()
 bool SkylanderPortalPanel::LoadFigure(uint8 slot, const fs::path& path)
 {
 	// Two slots which write to the same file would overwrite each other's progress
-	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
+	if (const auto usedSlot = FindSlot(path))
 	{
-		std::error_code ec;
-		if (m_slots[i] && fs::equivalent(m_slots[i]->path, path, ec))
-		{
-			SelectSlot(i);
-			return false;
-		}
+		SelectSlot(*usedSlot);
+		return false;
 	}
 
 	auto data = ReadFigure(path);
@@ -466,6 +470,32 @@ void SkylanderPortalPanel::ClearSlot(uint8 slot)
 		return;
 	nsyshid::g_skyportal.RemoveSkylander(m_slots[slot]->portalSlot);
 	m_slots[slot].reset();
+}
+
+std::optional<uint8> SkylanderPortalPanel::FindSlot(const fs::path& path) const
+{
+	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
+	{
+		std::error_code ec;
+		if (m_slots[i] && fs::equivalent(m_slots[i]->path, path, ec))
+			return i;
+	}
+	return std::nullopt;
+}
+
+std::optional<uint8> SkylanderPortalPanel::FindSlot(const SkylanderGalleryItem& item) const
+{
+	if (!item.path.empty())
+		return FindSlot(item.path);
+
+	const uint8 current = GetCurrentSlot();
+	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
+	{
+		const uint8 slot = (current + i) % nsyshid::MAX_SKYLANDERS;
+		if (m_slots[slot] && m_slots[slot]->ids == item.ids)
+			return slot;
+	}
+	return std::nullopt;
 }
 
 uint8 SkylanderPortalPanel::GetCurrentSlot() const
