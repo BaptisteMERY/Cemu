@@ -293,6 +293,12 @@ XMLConfigParser CemuConfig::Load(XMLConfigParser& parser)
 	emulated_usb_devices.skylander_image_path = usbdevices.get("SkylanderImagePath", "");
 	emulated_usb_devices.skylander_thumbnail_size = usbdevices.get("SkylanderThumbnailSize", emulated_usb_devices.skylander_thumbnail_size.GetInitValue());
 	emulated_usb_devices.skylander_only_show_collection = usbdevices.get("SkylanderOnlyShowCollection", emulated_usb_devices.skylander_only_show_collection);
+	emulated_usb_devices.skylander_only_show_missing = usbdevices.get("SkylanderOnlyShowMissing", emulated_usb_devices.skylander_only_show_missing);
+	emulated_usb_devices.skylander_hidden_games = usbdevices.get("SkylanderHiddenGames", emulated_usb_devices.skylander_hidden_games);
+	emulated_usb_devices.skylander_element_filter = usbdevices.get("SkylanderElementFilter", emulated_usb_devices.skylander_element_filter);
+	emulated_usb_devices.skylander_type_filter = usbdevices.get("SkylanderTypeFilter", emulated_usb_devices.skylander_type_filter);
+	for (size_t i = 0; i < emulated_usb_devices.skylander_slots.size(); i++)
+		emulated_usb_devices.skylander_slots[i] = usbdevices.get(fmt::format("SkylanderSlot{}", i + 1).c_str(), "");
 
 	return parser;
 }
@@ -462,6 +468,12 @@ XMLConfigParser CemuConfig::Save(XMLConfigParser& parser)
 	usbdevices.set("SkylanderImagePath", emulated_usb_devices.skylander_image_path.GetValue().c_str());
 	usbdevices.set("SkylanderThumbnailSize", emulated_usb_devices.skylander_thumbnail_size.GetValue());
 	usbdevices.set("SkylanderOnlyShowCollection", emulated_usb_devices.skylander_only_show_collection.GetValue());
+	usbdevices.set("SkylanderOnlyShowMissing", emulated_usb_devices.skylander_only_show_missing.GetValue());
+	usbdevices.set("SkylanderHiddenGames", emulated_usb_devices.skylander_hidden_games.GetValue());
+	usbdevices.set("SkylanderElementFilter", emulated_usb_devices.skylander_element_filter.GetValue());
+	usbdevices.set("SkylanderTypeFilter", emulated_usb_devices.skylander_type_filter.GetValue());
+	for (size_t i = 0; i < emulated_usb_devices.skylander_slots.size(); i++)
+		usbdevices.set(fmt::format("SkylanderSlot{}", i + 1).c_str(), emulated_usb_devices.skylander_slots[i].GetValue().c_str());
 
 	return config;
 }

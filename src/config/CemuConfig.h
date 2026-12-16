@@ -539,6 +539,11 @@ struct CemuConfig
 		ConfigValue<std::string> skylander_image_path{""};
 		ConfigValueBounds<sint32> skylander_thumbnail_size{48, 96, 256};
 		ConfigValue<bool> skylander_only_show_collection{false};
+		ConfigValue<bool> skylander_only_show_missing{false};
+		ConfigValue<uint32> skylander_hidden_games{0}; // one bit per game
+		ConfigValue<uint32> skylander_element_filter{0}; // 0 stands for all elements or types
+		ConfigValue<uint32> skylander_type_filter{0};
+		std::array<ConfigValue<std::string>, 16> skylander_slots{}; // paths of the figures on the portal
 	}emulated_usb_devices{};
 
 	static int AudioChannelsToNChannels(AudioChannels kStereo)

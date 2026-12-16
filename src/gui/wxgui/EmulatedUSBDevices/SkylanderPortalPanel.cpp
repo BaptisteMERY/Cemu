@@ -43,6 +43,7 @@ SkylanderPortalPanel::SkylanderPortalPanel(wxWindow* parent)
 	sizer->Add(CreateButtons(), 0, wxALIGN_CENTER_HORIZONTAL | wxALL, 2);
 	SetSizerAndFit(sizer);
 
+	RestoreSlots();
 	UpdateSlots();
 }
 
@@ -131,14 +132,18 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 {
 	auto* sizer = new wxBoxSizer(wxVERTICAL);
 
-	const auto updateGallery = [this](wxCommandEvent&) { UpdateGallery(); };
+	const auto& config = GetConfig().emulated_usb_devices;
+	const auto onFilterChanged = [this](wxCommandEvent&) {
+		SaveFilters();
+		UpdateGallery();
+	};
 
 	auto* gameBox = new wxStaticBox(this, wxID_ANY, _("Game"));
 	auto* gameSizer = new wxStaticBoxSizer(gameBox, wxVERTICAL);
 	const auto addGame = [&](SkylanderGame game, const wxString& name) {
 		auto* checkBox = new wxCheckBox(gameBox, wxID_ANY, name);
-		checkBox->SetValue(true);
-		checkBox->Bind(wxEVT_CHECKBOX, updateGallery);
+		checkBox->SetValue((config.skylander_hidden_games & (1u << (uint32)game)) == 0);
+		checkBox->Bind(wxEVT_CHECKBOX, onFilterChanged);
 		gameSizer->Add(checkBox, 0, wxALL, 2);
 		m_gameFilters[(size_t)game] = checkBox;
 	};
@@ -149,7 +154,7 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 	addGame(SkylanderGame::Superchargers, _("SuperChargers"));
 	sizer->Add(gameSizer, 0, wxEXPAND | wxBOTTOM, 4);
 
-	const auto addRadios = [&](const wxString& title, auto& filters, const auto& names) {
+	const auto addRadios = [&](const wxString& title, auto& filters, const auto& names, uint32 selected) {
 		static_assert(std::tuple_size_v<std::remove_cvref_t<decltype(filters)>> == std::tuple_size_v<std::remove_cvref_t<decltype(names)>>);
 		auto* box = new wxStaticBox(this, wxID_ANY, title);
 		auto* boxSizer = new wxStaticBoxSizer(box, wxVERTICAL);
@@ -157,31 +162,31 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 		for (size_t i = 0; i < filters.size(); i++)
 		{
 			filters[i] = new wxRadioButton(box, wxID_ANY, names[i], wxDefaultPosition, wxDefaultSize, i == 0 ? wxRB_GROUP : 0);
-			filters[i]->Bind(wxEVT_RADIOBUTTON, updateGallery);
+			filters[i]->Bind(wxEVT_RADIOBUTTON, onFilterChanged);
 			grid->Add(filters[i], 0, wxALL, 2);
 		}
-		filters[0]->SetValue(true);
+		filters[selected < filters.size() ? selected : 0]->SetValue(true);
 		boxSizer->Add(grid, 0, wxEXPAND);
 		sizer->Add(boxSizer, 0, wxEXPAND | wxBOTTOM, 4);
 	};
 	// in the order of SkylanderElement and SkylanderType
-	addRadios(_("Element"), m_elementFilters, std::to_array<wxString>({_("All"), _("Magic"), _("Fire"), _("Air"), _("Life"), _("Undead"), _("Earth"), _("Water"), _("Tech"), _("Dark"), _("Light"), _("Other")}));
-	addRadios(_("Figure type"), m_typeFilters, std::to_array<wxString>({_("All"), _("Skylander"), _("Giant"), _("Swapper"), _("Trap Master"), _("Mini"), _("Item"), _("Trophy"), _("Vehicle"), _("Trap")}));
+	addRadios(_("Element"), m_elementFilters, std::to_array<wxString>({_("All"), _("Magic"), _("Fire"), _("Air"), _("Life"), _("Undead"), _("Earth"), _("Water"), _("Tech"), _("Dark"), _("Light"), _("Other")}), config.skylander_element_filter);
+	addRadios(_("Figure type"), m_typeFilters, std::to_array<wxString>({_("All"), _("Skylander"), _("Giant"), _("Swapper"), _("Trap Master"), _("Mini"), _("Item"), _("Trophy"), _("Vehicle"), _("Trap")}), config.skylander_type_filter);
 
 	m_onlyShowCollection = new wxCheckBox(this, wxID_ANY, _("Only Show Collection"));
-	m_onlyShowCollection->SetValue(GetConfig().emulated_usb_devices.skylander_only_show_collection);
-	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& event) {
-		// this isn't changed by the filter for missing figures, which is only temporary
-		GetConfig().emulated_usb_devices.skylander_only_show_collection = event.IsChecked();
-		GetConfigHandle().Save();
+	m_onlyShowCollection->SetValue(config.skylander_only_show_collection);
+	m_onlyShowCollection->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
 		m_onlyShowMissing->SetValue(false);
+		SaveFilters();
 		UpdateGallery();
 	});
 	sizer->Add(m_onlyShowCollection, 0, wxALL, 4);
 
 	m_onlyShowMissing = new wxCheckBox(this, wxID_ANY, _("Only Show Missing"));
+	m_onlyShowMissing->SetValue(config.skylander_only_show_missing);
 	m_onlyShowMissing->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent&) {
 		m_onlyShowCollection->SetValue(false);
+		SaveFilters();
 		UpdateGallery();
 	});
 	sizer->Add(m_onlyShowMissing, 0, wxALL, 4);
@@ -227,6 +232,7 @@ wxSizer* SkylanderPortalPanel::CreateButtons()
 	addButton(_("Create"), [this] { CreateFigure(); });
 	addButton(_("Clear Slot"), [this] {
 		ClearSlot(GetCurrentSlot());
+		SaveSlots();
 		UpdateSlots();
 	});
 	return sizer;
@@ -345,6 +351,28 @@ fs::path SkylanderPortalPanel::CreateInCollection(uint32 ids)
 	return path;
 }
 
+void SkylanderPortalPanel::SaveFilters()
+{
+	const auto getSelected = [](const auto& filters) -> uint32 {
+		const auto it = std::find_if(filters.begin(), filters.end(), [](const wxRadioButton* filter) { return filter->GetValue(); });
+		return it != filters.end() ? (uint32)std::distance(filters.begin(), it) : 0;
+	};
+	uint32 hiddenGames = 0;
+	for (size_t i = 0; i < m_gameFilters.size(); i++)
+	{
+		if (!m_gameFilters[i]->IsChecked())
+			hiddenGames |= 1u << i;
+	}
+
+	auto& config = GetConfig().emulated_usb_devices;
+	config.skylander_hidden_games = hiddenGames;
+	config.skylander_element_filter = getSelected(m_elementFilters);
+	config.skylander_type_filter = getSelected(m_typeFilters);
+	config.skylander_only_show_collection = m_onlyShowCollection->IsChecked();
+	config.skylander_only_show_missing = m_onlyShowMissing->IsChecked();
+	GetConfigHandle().Save();
+}
+
 void SkylanderPortalPanel::UpdateGallery()
 {
 	std::vector<SkylanderGalleryItem> items;
@@ -402,6 +430,7 @@ void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 	if (m_slots[slot] && (item.path.empty() ? m_slots[slot]->ids == item.ids : FindSlot(item.path) == slot))
 	{
 		ClearSlot(slot);
+		SaveSlots();
 		UpdateSlots();
 		return;
 	}
@@ -413,6 +442,7 @@ void SkylanderPortalPanel::OnGalleryClick(const SkylanderGalleryItem& item)
 		path = CreateInCollection(item.ids);
 	if (!path.empty())
 		LoadFigure(slot, path);
+	SaveSlots();
 	// the collection may have changed
 	UpdateGallery();
 }
@@ -425,6 +455,7 @@ void SkylanderPortalPanel::LoadFromFile()
 	if (dialog.ShowModal() != wxID_OK || dialog.GetPath().empty())
 		return;
 	LoadFigure(GetCurrentSlot(), wxHelper::MakeFSPath(dialog.GetPath()));
+	SaveSlots();
 }
 
 void SkylanderPortalPanel::CreateFigure()
@@ -433,6 +464,7 @@ void SkylanderPortalPanel::CreateFigure()
 	if (dialog.ShowModal() != 1)
 		return;
 	LoadFigure(GetCurrentSlot(), wxHelper::MakeFSPath(dialog.GetFilePath()));
+	SaveSlots();
 	ScanCollection();
 	UpdateGallery();
 }
@@ -472,6 +504,26 @@ void SkylanderPortalPanel::ClearSlot(uint8 slot)
 		return;
 	nsyshid::g_skyportal.RemoveSkylander(m_slots[slot]->portalSlot);
 	m_slots[slot].reset();
+}
+
+void SkylanderPortalPanel::SaveSlots()
+{
+	auto& slots = GetConfig().emulated_usb_devices.skylander_slots;
+	static_assert(std::tuple_size_v<std::remove_cvref_t<decltype(slots)>> == nsyshid::MAX_SKYLANDERS);
+	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
+		slots[i] = m_slots[i] ? _pathToUtf8(m_slots[i]->path) : std::string();
+	GetConfigHandle().Save();
+}
+
+void SkylanderPortalPanel::RestoreSlots()
+{
+	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
+	{
+		const fs::path path = _utf8ToPath(GetConfig().emulated_usb_devices.skylander_slots[i].GetValue());
+		// the file may have been deleted in the meantime, which isn't worth an error message
+		if (!path.empty() && ReadFigure(path))
+			LoadFigure(i, path);
+	}
 }
 
 std::optional<uint8> SkylanderPortalPanel::FindSlot(const fs::path& path) const

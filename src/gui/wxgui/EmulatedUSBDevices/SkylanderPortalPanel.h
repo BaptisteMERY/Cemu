@@ -58,6 +58,7 @@ class SkylanderPortalPanel : public wxPanel
 	// Returns an empty path if the file could not be created
 	fs::path CreateInCollection(uint32 ids);
 
+	void SaveFilters();
 	void UpdateGallery();
 	bool PassesFilter(const wxString& name, uint32 ids) const;
 
@@ -68,6 +69,9 @@ class SkylanderPortalPanel : public wxPanel
 	// Replaces the figure in the slot
 	void LoadFigure(uint8 slot, const fs::path& path);
 	void ClearSlot(uint8 slot);
+	// The figures stay on the portal when Cemu is restarted
+	void SaveSlots();
+	void RestoreSlots();
 
 	std::optional<uint8> FindSlot(const fs::path& path) const;
 	uint8 GetCurrentSlot() const;
