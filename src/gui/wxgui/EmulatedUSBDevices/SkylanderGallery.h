@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SkylanderThumbnails.h"
+#include "Cafe/OS/libs/nsyshid/SkylanderProgress.h"
 
 #include <functional>
 #include <set>
@@ -16,11 +17,13 @@ struct SkylanderGalleryItem
 	uint32 ids;	   // id << 16 | variant
 	wxString name; // text below the image
 	fs::path path; // only set if the item represents a specific file
+	std::optional<nsyshid::SkylanderProgress> progress;
 
 	bool operator==(const SkylanderGalleryItem&) const = default;
+	bool IsSameFigure(const SkylanderGalleryItem& other) const { return ids == other.ids && path == other.path; }
 };
 
-// A scrollable grid of figures, each shown as an image with the name below
+// A scrollable grid of figures, each shown as an image with the name and progress below
 class SkylanderGallery : public wxScrolledWindow
 {
   public:

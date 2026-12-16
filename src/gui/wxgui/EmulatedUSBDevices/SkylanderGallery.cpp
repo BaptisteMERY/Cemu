@@ -1,6 +1,7 @@
 #include "SkylanderGallery.h"
 
 #include "Cafe/OS/libs/nsyshid/SkylanderData.h"
+#include "wxgui/helpers/wxHelpers.h"
 
 #include <wx/control.h>
 #include <wx/dcclient.h>
@@ -132,9 +133,10 @@ class SkylanderTile : public wxWindow
 			return;
 		if (m_item.name != item.name)
 			SetToolTip(item.name); // long names are truncated
+		if (!m_item.IsSameFigure(item))
+			m_isPressed = false;
 		m_item = item;
 		m_nameLines.clear();
-		m_isPressed = false;
 		Refresh();
 	}
 
@@ -174,6 +176,18 @@ class SkylanderTile : public wxWindow
 		}
 		for (auto& line : m_nameLines)
 			line = wxControl::Ellipsize(line, dc, wxELLIPSIZE_END, width);
+	}
+
+	void DrawProgress(wxDC& dc, int width, int y)
+	{
+		if (!m_item.progress)
+			return;
+		const wxString level = formatWxString(_("Lv. {}"), m_item.progress->level);
+		wxString text = level + wxString(L" \u00B7 ") + wxString::Format("%d", (int)m_item.progress->gold);
+		if (dc.GetTextExtent(text).x > width - 2 * FromDIP(TILE_MARGIN))
+			text = level;
+		dc.SetTextForeground(m_gallery->m_isDarkTheme ? wxColour(255, 205, 80) : wxColour(140, 85, 0));
+		dc.DrawText(text, (width - dc.GetTextExtent(text).x) / 2, y);
 	}
 
 	void DrawPlaceholder(wxGraphicsContext& gc, const wxRect& rect, bool isMissing)
@@ -220,6 +234,7 @@ class SkylanderTile : public wxWindow
 			dc.DrawText(line, (size.x - dc.GetTextExtent(line).x) / 2, textY);
 			textY += m_gallery->m_lineHeight;
 		}
+		DrawProgress(dc, size.x, textY);
 
 		std::unique_ptr<wxGraphicsContext> gc(wxGraphicsContext::Create(dc));
 		if (!gc)
@@ -310,7 +325,15 @@ void SkylanderGallery::SetItems(std::vector<SkylanderGalleryItem> items)
 {
 	if (items == m_items)
 		return;
+	const bool hasSameFigures = std::equal(items.begin(), items.end(), m_items.begin(), m_items.end(), [](const auto& a, const auto& b) { return a.IsSameFigure(b); });
 	m_items = std::move(items);
+	if (hasSameFigures)
+	{
+		// only the progress has changed, so keep the scroll position
+		for (size_t i = 0; i < m_items.size(); i++)
+			m_tiles[i]->SetItem(m_items[i]);
+		return;
+	}
 
 	Freeze();
 	while (m_tiles.size() < m_items.size())
@@ -370,7 +393,7 @@ void SkylanderGallery::UpdateTileMetrics()
 	const int imageSize = FromDIP(m_thumbnailSize);
 	const int padding = FromDIP(TILE_PADDING);
 	m_lineHeight = GetCharHeight();
-	m_tileSize = wxSize(imageSize + 2 * padding, FromDIP(ELEMENT_BAND_HEIGHT) + imageSize + 3 * padding + MAX_NAME_LINES * m_lineHeight);
+	m_tileSize = wxSize(imageSize + 2 * padding, FromDIP(ELEMENT_BAND_HEIGHT) + imageSize + 3 * padding + (MAX_NAME_LINES + 1) * m_lineHeight);
 	SetScrollRate(0, std::max(1, m_tileSize.y / 4));
 }
 

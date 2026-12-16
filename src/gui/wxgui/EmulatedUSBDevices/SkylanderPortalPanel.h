@@ -2,12 +2,14 @@
 
 #include "Cafe/OS/libs/nsyshid/Skylander.h"
 #include "Cafe/OS/libs/nsyshid/SkylanderData.h"
+#include "Cafe/OS/libs/nsyshid/SkylanderProgress.h"
 
 #include <array>
 #include <optional>
 #include <vector>
 
 #include <wx/panel.h>
+#include <wx/timer.h>
 
 class SkylanderGallery;
 struct SkylanderGalleryItem;
@@ -37,6 +39,7 @@ class SkylanderPortalPanel : public wxPanel
 	{
 		fs::path path;
 		uint32 ids;
+		std::optional<nsyshid::SkylanderProgress> progress;
 	};
 
 	wxSizer* CreateSlots();
@@ -57,6 +60,9 @@ class SkylanderPortalPanel : public wxPanel
 	fs::path FindInCollection(uint32 ids);
 	// Returns an empty path if the file could not be created
 	fs::path CreateInCollection(uint32 ids);
+
+	// Updates the progress of the figures on the portal, which is changed by the game. Returns false if it is still the same
+	bool RefreshProgress();
 
 	void SaveFilters();
 	void UpdateGallery();
@@ -79,6 +85,7 @@ class SkylanderPortalPanel : public wxPanel
 
 	std::array<std::optional<Slot>, nsyshid::MAX_SKYLANDERS> m_slots;
 	std::vector<CollectionFile> m_collection;
+	wxTimer m_progressTimer;
 
 	std::array<wxRadioButton*, nsyshid::MAX_SKYLANDERS> m_slotRadios{};
 	std::array<wxTextCtrl*, nsyshid::MAX_SKYLANDERS> m_slotNames{};

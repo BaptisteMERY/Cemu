@@ -46,6 +46,12 @@ SkylanderPortalPanel::SkylanderPortalPanel(wxWindow* parent)
 
 	RestoreSlots();
 	UpdateSlots();
+
+	m_progressTimer.Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+		if (IsShownOnScreen() && RefreshProgress())
+			UpdateGallery();
+	});
+	m_progressTimer.Start(2000);
 }
 
 wxSizer* SkylanderPortalPanel::CreateSlots()
@@ -281,9 +287,10 @@ void SkylanderPortalPanel::ScanCollection()
 		if (extension != ".sky" && extension != ".bin" && extension != ".dmp" && extension != ".dump")
 			continue;
 		if (const auto data = ReadFigure(it->path()))
-			m_collection.emplace_back(CollectionFile{it->path(), GetFigureIds(*data)});
+			m_collection.emplace_back(CollectionFile{it->path(), GetFigureIds(*data), nsyshid::GetSkylanderProgress(*data)});
 	}
 	std::sort(m_collection.begin(), m_collection.end(), [](const CollectionFile& a, const CollectionFile& b) { return a.path < b.path; });
+	RefreshProgress();
 }
 
 std::optional<std::array<uint8, nsyshid::SKY_FIGURE_SIZE>> SkylanderPortalPanel::ReadFigure(const fs::path& path)
@@ -352,6 +359,41 @@ fs::path SkylanderPortalPanel::CreateInCollection(uint32 ids)
 	return path;
 }
 
+bool SkylanderPortalPanel::RefreshProgress()
+{
+	bool hasChanged = false;
+	for (const auto& slot : m_slots)
+	{
+		if (!slot)
+			continue;
+		const auto file = std::find_if(m_collection.begin(), m_collection.end(), [&](const CollectionFile& file) { return file.path == slot->path; });
+		if (file == m_collection.end())
+			continue;
+
+		// the file may not be up to date while it is in use, so get the data from the portal
+		std::array<uint8, nsyshid::SKY_FIGURE_SIZE> data;
+		bool isComplete = true;
+		for (uint8 block = 0; block < data.size() / 16 && isComplete; block++)
+		{
+			std::array<uint8, 64> reply{};
+			nsyshid::g_skyportal.QueryBlock(slot->portalSlot, block, reply.data());
+			isComplete = (reply[1] & 0x10) != 0; // not set if the portal doesn't report the figure
+			std::copy_n(reply.begin() + 3, 16, data.begin() + block * 16);
+		}
+		if (!isComplete || GetFigureIds(data) != slot->ids)
+			continue;
+
+		// the game may be in the middle of writing the data
+		const auto progress = nsyshid::GetSkylanderProgress(data);
+		if (progress && progress != file->progress)
+		{
+			file->progress = progress;
+			hasChanged = true;
+		}
+	}
+	return hasChanged;
+}
+
 void SkylanderPortalPanel::SaveFilters()
 {
 	const auto getSelected = [](const auto& filters) -> uint32 {
@@ -383,25 +425,23 @@ void SkylanderPortalPanel::UpdateGallery()
 		{
 			const wxString name = wxHelper::FromPath(file.path.stem());
 			if (PassesFilter(name, file.ids))
-				items.emplace_back(SkylanderGalleryItem{file.ids, name, file.path});
+				items.emplace_back(SkylanderGalleryItem{file.ids, name, file.path, file.progress});
 		}
 	}
 	else
 	{
-		std::set<uint32> hiddenIds;
-		if (m_onlyShowMissing->IsChecked())
-		{
-			for (const auto& file : m_collection)
-				hiddenIds.emplace(file.ids);
-		}
+		std::map<uint32, const CollectionFile*> files;
+		for (const auto& file : m_collection)
+			files.try_emplace(file.ids, &file); // the first one is loaded when clicking the figure
 		for (const auto& [idVariant, info] : nsyshid::g_skylanderInfo)
 		{
 			const uint32 ids = uint32(idVariant.first) << 16 | idVariant.second;
-			if (hiddenIds.contains(ids))
+			const auto file = files.find(ids);
+			if (file != files.end() && m_onlyShowMissing->IsChecked())
 				continue;
 			const wxString name = wxString::FromUTF8(info.name);
 			if (PassesFilter(name, ids))
-				items.emplace_back(SkylanderGalleryItem{ids, name, {}});
+				items.emplace_back(SkylanderGalleryItem{ids, name, {}, file != files.end() ? file->second->progress : std::nullopt});
 		}
 	}
 	m_gallery->SetItems(std::move(items));
@@ -508,6 +548,8 @@ void SkylanderPortalPanel::ClearSlot(uint8 slot)
 {
 	if (!m_slots[slot])
 		return;
+	if (RefreshProgress())
+		UpdateGallery();
 	nsyshid::g_skyportal.RemoveSkylander(m_slots[slot]->portalSlot);
 	m_slots[slot].reset();
 }

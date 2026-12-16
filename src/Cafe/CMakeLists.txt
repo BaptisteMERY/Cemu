@@ -432,6 +432,8 @@ add_library(CemuCafe
   OS/libs/nsyshid/Skylander.h
   OS/libs/nsyshid/SkylanderData.cpp
   OS/libs/nsyshid/SkylanderData.h
+  OS/libs/nsyshid/SkylanderProgress.cpp
+  OS/libs/nsyshid/SkylanderProgress.h
   OS/libs/nsyshid/SkylanderXbox360.cpp
   OS/libs/nsyshid/SkylanderXbox360.h
   OS/libs/nsyshid/g721/g721.cpp
