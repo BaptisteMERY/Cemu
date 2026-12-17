@@ -19,6 +19,7 @@
 #include <wx/msgdlg.h>
 #include <wx/notebook.h>
 #include <wx/panel.h>
+#include <wx/scrolwin.h>
 #include <wx/sizer.h>
 #include <wx/statbox.h>
 #include <wx/stattext.h>
@@ -29,6 +30,15 @@
 #include <wx/wfstream.h>
 
 #include "resource/embedded/resources.h"
+
+// The minimum size of the window is the one of its largest page. Scrolling prevents the wide pages from
+// keeping the window so large that the Skylander page gets cut off instead of adapting to a smaller width
+static wxPanel* CreateScrolledPage(wxNotebook* notebook)
+{
+	auto* page = new wxScrolledWindow(notebook);
+	page->SetScrollRate(page->FromDIP(10), page->FromDIP(10));
+	return page;
+}
 
 EmulatedUSBDeviceFrame::EmulatedUSBDeviceFrame(wxWindow* parent)
 	: wxFrame(parent, wxID_ANY, _("Emulated USB Devices"), wxDefaultPosition,
@@ -49,9 +59,9 @@ EmulatedUSBDeviceFrame::EmulatedUSBDeviceFrame(wxWindow* parent)
 	sizer->Add(notebook, 1, wxEXPAND | wxALL, 2);
 
 	SetSizerAndFit(sizer);
-	// leave more space for the Skylander images than the minimum
+	// leave more space for the Skylander images than the minimum, and show the other pages without scrollbars
 	wxSize size = GetSize();
-	size.IncTo(FromDIP(wxSize(1250, 720)));
+	size.IncTo(FromDIP(wxSize(1400, 770)));
 	SetSize(size);
 	Layout();
 	Centre(wxBOTH);
@@ -68,7 +78,7 @@ EmulatedUSBDeviceFrame::~EmulatedUSBDeviceFrame() {}
 
 wxPanel* EmulatedUSBDeviceFrame::AddInfinityPage(wxNotebook* notebook)
 {
-	auto* panel = new wxPanel(notebook);
+	auto* panel = CreateScrolledPage(notebook);
 	auto* panelSizer = new wxBoxSizer(wxVERTICAL);
 	auto* box = new wxStaticBox(panel, wxID_ANY, _("Infinity Manager"));
 	auto* boxSizer = new wxStaticBoxSizer(box, wxVERTICAL);
@@ -97,14 +107,14 @@ wxPanel* EmulatedUSBDeviceFrame::AddInfinityPage(wxNotebook* notebook)
 	boxSizer->Add(AddInfinityRow("Player Two Ability Two", 8, box), 1, wxEXPAND | wxALL, 2);
 
 	panelSizer->Add(boxSizer, 1, wxEXPAND | wxALL, 2);
-	panel->SetSizerAndFit(panelSizer);
+	panel->SetSizer(panelSizer);
 
 	return panel;
 }
 
 wxPanel* EmulatedUSBDeviceFrame::AddDimensionsPage(wxNotebook* notebook)
 {
-	auto* panel = new wxPanel(notebook);
+	auto* panel = CreateScrolledPage(notebook);
 	auto* panel_sizer = new wxBoxSizer(wxVERTICAL);
 	auto* box = new wxStaticBox(panel, wxID_ANY, _("Dimensions Manager"));
 	auto* box_sizer = new wxStaticBoxSizer(box, wxVERTICAL);
@@ -140,7 +150,7 @@ wxPanel* EmulatedUSBDeviceFrame::AddDimensionsPage(wxNotebook* notebook)
 	box_sizer->Add(top_row, 1, wxEXPAND | wxALL, 2);
 	box_sizer->Add(bottom_row, 1, wxEXPAND | wxALL, 2);
 	panel_sizer->Add(box_sizer, 1, wxEXPAND | wxALL, 2);
-	panel->SetSizerAndFit(panel_sizer);
+	panel->SetSizer(panel_sizer);
 
 	return panel;
 }

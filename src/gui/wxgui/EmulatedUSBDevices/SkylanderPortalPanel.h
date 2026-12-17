@@ -15,6 +15,7 @@ class SkylanderGallery;
 struct SkylanderGalleryItem;
 class wxCheckBox;
 class wxChoice;
+class wxFlexGridSizer;
 class wxRadioButton;
 class wxSearchCtrl;
 class wxSizer;
@@ -86,6 +87,8 @@ class SkylanderPortalPanel : public wxPanel
 	void UpdateSlots();
 	// Only a few slots are needed most of the time, so the others are hidden until they are used
 	void UpdateSlotVisibility();
+	// Uses as many columns as fit into the width of the panel
+	void UpdateSlotColumns();
 	// Has to be called when a row was shown or hidden
 	void UpdateLayout();
 
@@ -95,6 +98,7 @@ class SkylanderPortalPanel : public wxPanel
 
 	std::array<wxRadioButton*, nsyshid::MAX_SKYLANDERS> m_slotRadios{};
 	std::array<wxTextCtrl*, nsyshid::MAX_SKYLANDERS> m_slotNames{};
+	wxFlexGridSizer* m_slotGrid;
 	wxToggleButton* m_showAllSlots;
 	wxSizer* m_pathSizer;
 	wxTextCtrl* m_collectionPath;

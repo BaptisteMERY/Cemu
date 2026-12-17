@@ -21,12 +21,14 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 #include <wx/tglbtn.h>
+#include <wx/wrapsizer.h>
 
 using nsyshid::SkylanderElement;
 using nsyshid::SkylanderGame;
 using nsyshid::SkylanderType;
 
 constexpr uint8 SLOTS_PER_ROW = 4;
+constexpr uint8 MIN_SLOTS_PER_ROW = 2; // if the panel is too narrow
 
 SkylanderPortalPanel::SkylanderPortalPanel(wxWindow* parent)
 	: wxPanel(parent)
@@ -44,6 +46,11 @@ SkylanderPortalPanel::SkylanderPortalPanel(wxWindow* parent)
 	sizer->Hide(m_pathSizer);
 	UpdateSlotVisibility();
 	SetSizerAndFit(sizer);
+	// the default handler does the layout afterwards
+	Bind(wxEVT_SIZE, [this](wxSizeEvent& event) {
+		UpdateSlotColumns();
+		event.Skip();
+	});
 
 	RestoreSlots();
 	UpdateSlots();
@@ -57,7 +64,7 @@ SkylanderPortalPanel::SkylanderPortalPanel(wxWindow* parent)
 
 wxSizer* SkylanderPortalPanel::CreateToolbar()
 {
-	auto* sizer = new wxBoxSizer(wxHORIZONTAL);
+	auto* sizer = new wxWrapSizer(wxHORIZONTAL, 0);
 	const auto& config = GetConfig().emulated_usb_devices;
 
 	auto* emulatePortal = new wxCheckBox(this, wxID_ANY, _("Emulate Skylander Portal"));
@@ -66,12 +73,12 @@ wxSizer* SkylanderPortalPanel::CreateToolbar()
 		GetConfig().emulated_usb_devices.emulate_skylander_portal = event.IsChecked();
 		GetConfigHandle().Save();
 	});
-	sizer->Add(emulatePortal, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
+	sizer->Add(emulatePortal, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 4);
 
 	m_search = new wxSearchCtrl(this, wxID_ANY);
 	m_search->ShowCancelButton(true);
 	m_search->Bind(wxEVT_TEXT, [this](wxCommandEvent&) { UpdateGallery(); });
-	sizer->Add(m_search, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
+	sizer->Add(m_search, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 4);
 
 	m_onlyShowCollection = new wxCheckBox(this, wxID_ANY, _("Only Show Collection"));
 	m_onlyShowCollection->SetValue(config.skylander_only_show_collection);
@@ -80,7 +87,7 @@ wxSizer* SkylanderPortalPanel::CreateToolbar()
 		SaveFilters();
 		UpdateGallery();
 	});
-	sizer->Add(m_onlyShowCollection, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
+	sizer->Add(m_onlyShowCollection, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 4);
 
 	m_onlyShowMissing = new wxCheckBox(this, wxID_ANY, _("Only Show Missing"));
 	m_onlyShowMissing->SetValue(config.skylander_only_show_missing);
@@ -89,14 +96,14 @@ wxSizer* SkylanderPortalPanel::CreateToolbar()
 		SaveFilters();
 		UpdateGallery();
 	});
-	sizer->Add(m_onlyShowMissing, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 12);
+	sizer->Add(m_onlyShowMissing, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 4);
 
 	auto* showPaths = new wxToggleButton(this, wxID_ANY, _("Folders"));
 	showPaths->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent& event) {
 		GetSizer()->Show(m_pathSizer, event.IsChecked());
 		UpdateLayout();
 	});
-	sizer->Add(showPaths, 0, wxALIGN_CENTER_VERTICAL);
+	sizer->Add(showPaths, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM, 4);
 
 	return sizer;
 }
@@ -146,22 +153,23 @@ wxSizer* SkylanderPortalPanel::CreateSlots()
 {
 	auto* sizer = new wxBoxSizer(wxHORIZONTAL);
 
-	auto* grid = new wxFlexGridSizer(2 * SLOTS_PER_ROW, 4, 4);
-	for (uint8 i = 0; i < SLOTS_PER_ROW; i++)
-		grid->AddGrowableCol(2 * i + 1, 1);
+	// The initial columns determine the minimum width of the window. UpdateSlotColumns adds more if there is enough space
+	m_slotGrid = new wxFlexGridSizer(2 * MIN_SLOTS_PER_ROW, 4, 4);
+	for (uint8 i = 0; i < MIN_SLOTS_PER_ROW; i++)
+		m_slotGrid->AddGrowableCol(2 * i + 1, 1);
 	for (uint8 i = 0; i < nsyshid::MAX_SKYLANDERS; i++)
 	{
 		m_slotRadios[i] = new wxRadioButton(this, wxID_ANY, wxString::Format("%s %d", _("Slot"), i + 1), wxDefaultPosition, wxDefaultSize, i == 0 ? wxRB_GROUP : 0);
 		m_slotRadios[i]->Bind(wxEVT_RADIOBUTTON, [this](wxCommandEvent&) { UpdateSlots(); });
-		grid->Add(m_slotRadios[i], 0, wxALIGN_CENTER_VERTICAL);
+		m_slotGrid->Add(m_slotRadios[i], 0, wxALIGN_CENTER_VERTICAL);
 
 		m_slotNames[i] = new wxTextCtrl(this, wxID_ANY, _("None"), wxDefaultPosition, wxDefaultSize, wxTE_READONLY);
 		m_slotNames[i]->SetMinSize(FromDIP(wxSize(110, -1)));
 		m_slotNames[i]->Disable();
-		grid->Add(m_slotNames[i], 1, wxEXPAND);
+		m_slotGrid->Add(m_slotNames[i], 1, wxEXPAND);
 	}
 	m_slotRadios[0]->SetValue(true);
-	sizer->Add(grid, 1, wxRIGHT, 8);
+	sizer->Add(m_slotGrid, 1, wxRIGHT, 8);
 
 	m_showAllSlots = new wxToggleButton(this, wxID_ANY, _("All Slots"));
 	m_showAllSlots->Bind(wxEVT_TOGGLEBUTTON, [this](wxCommandEvent&) { UpdateSlotVisibility(); });
@@ -172,7 +180,7 @@ wxSizer* SkylanderPortalPanel::CreateSlots()
 
 wxSizer* SkylanderPortalPanel::CreateFilters()
 {
-	auto* sizer = new wxBoxSizer(wxHORIZONTAL);
+	auto* sizer = new wxWrapSizer(wxHORIZONTAL, 0);
 
 	const auto& config = GetConfig().emulated_usb_devices;
 	const auto onFilterChanged = [this](wxCommandEvent&) {
@@ -184,7 +192,7 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 		auto* checkBox = new wxCheckBox(this, wxID_ANY, name);
 		checkBox->SetValue((config.skylander_hidden_games & (1u << (uint32)game)) == 0);
 		checkBox->Bind(wxEVT_CHECKBOX, onFilterChanged);
-		sizer->Add(checkBox, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8);
+		sizer->Add(checkBox, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT | wxBOTTOM, 4);
 		m_gameFilters[(size_t)game] = checkBox;
 	};
 	addGame(SkylanderGame::SpyrosAdv, _("Spyro's Adventure"));
@@ -194,12 +202,15 @@ wxSizer* SkylanderPortalPanel::CreateFilters()
 	addGame(SkylanderGame::Superchargers, _("SuperChargers"));
 	sizer->AddStretchSpacer();
 
+	// keeps the labels and choices on the same line
+	auto* choices = new wxBoxSizer(wxHORIZONTAL);
+	sizer->Add(choices, 0, wxALIGN_CENTER_VERTICAL | wxBOTTOM, 4);
 	const auto addChoice = [&](const wxString& label, const auto& names, uint32 selected) {
-		sizer->Add(new wxStaticText(this, wxID_ANY, label), 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
+		choices->Add(new wxStaticText(this, wxID_ANY, label), 0, wxALIGN_CENTER_VERTICAL | wxLEFT | wxRIGHT, 4);
 		auto* choice = new wxChoice(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, (int)names.size(), names.data());
 		choice->SetSelection(selected < names.size() ? (int)selected : 0);
 		choice->Bind(wxEVT_CHOICE, onFilterChanged);
-		sizer->Add(choice, 0, wxALIGN_CENTER_VERTICAL);
+		choices->Add(choice, 0, wxALIGN_CENTER_VERTICAL);
 		return choice;
 	};
 	// in the order of SkylanderElement and SkylanderType, index 0 stands for all of them
@@ -631,6 +642,27 @@ void SkylanderPortalPanel::UpdateSlotVisibility()
 	}
 	if (hasChanged)
 		UpdateLayout();
+}
+
+void SkylanderPortalPanel::UpdateSlotColumns()
+{
+	int radioWidth = 0;
+	for (auto* radio : m_slotRadios)
+		radioWidth = std::max(radioWidth, radio->GetBestSize().x);
+	const int columnWidth = radioWidth + m_slotNames[0]->GetMinSize().x + 2 * m_slotGrid->GetHGap();
+	// the button is next to the grid, and there are margins around both of them
+	const int availableWidth = GetClientSize().x - m_showAllSlots->GetBestSize().x - 16;
+
+	// the number of visible slots is a multiple of both, so there are no incomplete rows
+	const int columns = SLOTS_PER_ROW * columnWidth <= availableWidth ? SLOTS_PER_ROW : MIN_SLOTS_PER_ROW;
+	const int oldColumns = m_slotGrid->GetCols() / 2;
+	if (columns == oldColumns)
+		return;
+	for (int i = 0; i < oldColumns; i++)
+		m_slotGrid->RemoveGrowableCol(2 * i + 1);
+	m_slotGrid->SetCols(2 * columns);
+	for (int i = 0; i < columns; i++)
+		m_slotGrid->AddGrowableCol(2 * i + 1, 1);
 }
 
 void SkylanderPortalPanel::UpdateLayout()

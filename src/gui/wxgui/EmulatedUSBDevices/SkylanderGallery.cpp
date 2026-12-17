@@ -128,7 +128,7 @@ SkylanderGallery::SkylanderGallery(wxWindow* parent, int thumbnailSize, std::fun
 	// has to be set before the window is created
 	SetBackgroundStyle(wxBG_STYLE_PAINT);
 	Create(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxVSCROLL | wxBORDER_THEME);
-	SetMinSize(FromDIP(wxSize(480, 320)));
+	SetMinSize(FromDIP(wxSize(320, 160)));
 	// a scrollbar that comes and goes would change the available width and therefore the height of the grid
 	ShowScrollbars(wxSHOW_SB_NEVER, wxSHOW_SB_ALWAYS);
 	UpdateTileMetrics();
